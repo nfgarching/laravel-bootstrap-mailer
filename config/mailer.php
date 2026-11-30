@@ -168,11 +168,14 @@ return [
 
     // Dateien, die beim Öffnen übergeben werden dürfen (Schutz vor Pfad-Manipulation)
     // allowed_prefixes: Liste für alle Disks oder [disk => Liste]; Disk ohne Eintrag = ganze Disk.
-    // Einträge mit * sind Muster: Dokumente liegen unter {FILE_DIR_PREFIX}{Jahr}/akv/files|mails/…
+    // Einträge mit * sind Muster: Dokumente liegen unter {FILE_DIR_PREFIX}{Jahr}/akv/files|mails/…,
+    // Archivfassungen (PDF/A, ersetzen nach dem Archivieren das Original) unter …/akv/archive/….
+    // Übernommene beA-Dateien liegen ebenfalls unter …/akv/files/; beas/ (Original-ZIPs,
+    // Eingang, failed) und der Papierkorb ersetzter Originale bleiben bewusst gesperrt.
     'attachments' => [
         'allowed_disks' => ['local', 'data'],
         'allowed_prefixes' => [
-            'local' => ['akten/', 'rechnungen/', '*akv/files/*', '*akv/mails/*'],
+            'local' => ['akten/', 'rechnungen/', '*akv/files/*', '*akv/mails/*', '*akv/archive/*'],
             // 'data': Dokumentablage der Kanzlei (Anhänge der Dokumente, z. B. 2026/akv/files/…)
         ],
     ],

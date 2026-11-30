@@ -16,6 +16,7 @@ use Nfgarching\Core\Traits\TranscribesDictation;
 use Nfgarching\Mailer\Data\MailDraft;
 use Nfgarching\Mailer\Data\Recipient;
 use Nfgarching\Mailer\Exceptions\DraftConflict;
+use Nfgarching\Mailer\Livewire\Concerns\InsertsSnippets;
 use Nfgarching\Mailer\Models\MailFavorite;
 use Nfgarching\Mailer\Models\SentMail;
 use Nfgarching\Mailer\Security\CertificateDirectory;
@@ -51,6 +52,7 @@ use Throwable;
 #[Layout('layout::popup')]
 class MailComposer extends Component
 {
+    use InsertsSnippets;
     use TranscribesDictation;
     use WithFileUploads;
 

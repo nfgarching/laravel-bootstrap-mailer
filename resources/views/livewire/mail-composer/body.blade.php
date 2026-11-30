@@ -18,7 +18,7 @@
     @if ($this->textbotAvailable)
         <x-dynamic-component component="markdown-textarea" id="nfmailer-body" :preview="$preview"
             :preview-html="$preview ? $this->previewHtml : ''" preview-class="nfm-body-text nfm-body-preview"
-            preview-title="Nachricht so anzeigen, wie sie versendet wird" :class="$bodyClass" rows="8"
+            preview-title="Nachricht so anzeigen, wie sie versendet wird" :class="$bodyClass" rows="8" :snippets="true"
             placeholder="Nachricht …" wire:model="body" />
     @else
         <div class="d-flex mb-1">

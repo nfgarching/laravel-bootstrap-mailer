@@ -3,6 +3,14 @@
 use Nfgarching\Mailer\Sources\FavoriteRecipientSource;
 use Nfgarching\Mailer\Sources\ModelRecipientSource;
 
+// Festgeschriebene Rechnungen (nfgarching/invoicing): Ordner wie beim beA-Archiv
+// [{Präfix}/][{Jahr}/][{Suffix}/]{INVOICING_PATH}/{Jahr}-{Monat}, ältere unter {INVOICING_PATH}/{Jahr}/.
+// Freigegeben auf dem Disk, den INVOICING_DISK wählt (Vorgabe wie im invoicing-Package: local),
+// und auf dem früheren Disk „invoicing“.
+$invoicingPath = trim((string) env('INVOICING_PATH', 'invoices'), '/');
+$invoicingPatterns = [$invoicingPath.'/*', '*/'.$invoicingPath.'/*'];
+$invoicingDisk = (string) env('INVOICING_DISK', 'local');
+
 return [
 
     /*
@@ -173,11 +181,13 @@ return [
     // Übernommene beA-Dateien liegen ebenfalls unter …/akv/files/; beas/ (Original-ZIPs,
     // Eingang, failed) und der Papierkorb ersetzter Originale bleiben bewusst gesperrt.
     'attachments' => [
-        'allowed_disks' => ['local', 'data'],
-        'allowed_prefixes' => [
+        'allowed_disks' => array_values(array_unique(['local', 'data', 'invoicing', $invoicingDisk])),
+        // 'data': Dokumentablage der Kanzlei (Anhänge der Dokumente, z. B. 2026/akv/files/…)
+        // Rechnungsmuster siehe oben – Versand aus der Rechnungsansicht
+        'allowed_prefixes' => array_merge_recursive([
             'local' => ['akten/', 'rechnungen/', '*akv/files/*', '*akv/mails/*', '*akv/archive/*'],
-            // 'data': Dokumentablage der Kanzlei (Anhänge der Dokumente, z. B. 2026/akv/files/…)
-        ],
+            'invoicing' => $invoicingPatterns,
+        ], $invoicingDisk === 'invoicing' ? [] : [$invoicingDisk => $invoicingPatterns]),
     ],
 
     // Anhänge im Modal aus einer Quelle wählen (Button „Aus der Akte“, nur mit 'context').

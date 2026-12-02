@@ -71,7 +71,8 @@ class DraftsManager extends Component
         $copy = app(DraftStore::class)->duplicate($draft, auth()->id());
         unset($this->drafts);
 
-        $this->dispatch('nfmailer-open', options: ['draft' => $copy->id]);
+        // Öffnen übernimmt die View (openDraft): im iframe-Modal der Composer des Hauptfensters
+        $this->dispatch('nfmailer-draft-duplicated', id: $copy->id);
     }
 
     public function delete(int $id): void

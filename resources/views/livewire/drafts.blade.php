@@ -1,5 +1,17 @@
-{{-- Entwürfe: Öffnen im E-Mail-Modal (nfmailer-open mit 'draft'), Duplizieren, Löschen --}}
-<div>
+{{-- Entwürfe: Öffnen im E-Mail-Modal (nfmailer-open mit 'draft'), Duplizieren, Löschen.
+     Im iframe-Modal (Navbar) öffnet der Composer des Hauptfensters – ein Modal im
+     iframe wäre zu eng – und das iframe-Modal schließt sich. --}}
+<div x-data="{
+        openDraft(id) {
+            const top = window.self !== window.top ? window.top : null;
+            if (top && top.Livewire) {
+                top.Livewire.dispatch('nfmailer-open', { options: { draft: id } });
+                window.parent.closeFrameModal && window.parent.closeFrameModal();
+                return;
+            }
+            Livewire.dispatch('nfmailer-open', { options: { draft: id } });
+        }
+    }" x-on:nfmailer-draft-duplicated.window="openDraft($event.detail.id)">
     @unless ($compact)
         <div class="d-flex align-items-center gap-2 mb-3">
             <input type="search" class="form-control" style="max-width: 24rem" placeholder="Empfänger, Betreff oder Akte suchen …"
@@ -14,7 +26,7 @@
         @forelse ($this->drafts as $d)
             <div class="list-group-item d-flex align-items-center gap-3" wire:key="draft-{{ $d['id'] }}">
                 <button type="button" class="btn btn-link p-0 text-start text-body text-decoration-none flex-grow-1 min-w-0"
-                    x-on:click="Livewire.dispatch('nfmailer-open', { options: { draft: {{ $d['id'] }} } })"
+                    x-on:click="openDraft({{ $d['id'] }})"
                     title="Entwurf öffnen">
                     <div class="d-flex gap-2">
                         <span class="fw-medium text-truncate">{{ $d['subject'] !== '' ? $d['subject'] : '(ohne Betreff)' }}</span>

@@ -216,7 +216,9 @@ Betreff, Text, Empfänger und Anhänge sind wie im Protokoll verschlüsselt.
 - **Uploads** werden beim ersten Speichern dauerhaft abgelegt (Livewire löscht
   temporäre Uploads nach 24 Stunden). PIN, Download-Links und Portal-Freigaben
   entstehen erst beim Versand.
-- **Öffnen**: Seite `route('nfmailer.drafts')` (Navbar-Symbol mit Anzahl) oder
+- **Öffnen**: Seite `route('nfmailer.drafts')` (Popup-Layout; das Navbar-Symbol mit
+  Anzahl öffnet sie im iframe-Modal, SHIFT = Popup, CTRL = Tab – ein Entwurf aus dem
+  iframe öffnet sich im E-Mail-Modal des Hauptfensters) oder
   `Livewire.dispatch('nfmailer-open', { options: { draft: ID } })`. Inzwischen
   gelöschte Anhänge werden beim Öffnen entfernt und gemeldet.
 - **Zwei Fenster**: Jeder Entwurf hat eine Versionsnummer. Wurde er inzwischen

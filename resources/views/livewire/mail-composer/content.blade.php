@@ -2,13 +2,18 @@
 @php $sec = $this->security; @endphp
 
 <div class="modal-header">
-    <button type="button" class="btn btn-link btn-sm p-0 me-2 text-decoration-none" x-show="view === 'options'" x-cloak
+    <button type="button" class="btn btn-link btn-sm p-0 me-2 text-decoration-none" x-show="view !== 'compose'" x-cloak
         x-on:click="view = 'compose'" title="Zurück zur Nachricht">
         <i class="bi bi-arrow-left fs-5"></i>
     </button>
-    <h5 class="modal-title" id="nfmailerTitle"
-        x-text="view === 'options' ? 'Versandoptionen' : 'E-Mail verfassen'">E-Mail verfassen</h5>
-    <small class="text-muted ms-3 text-truncate">{{ $this->contextLabel ?? 'ohne Zuordnung' }}</small>
+    <h5 class="modal-title text-truncate" id="nfmailerTitle"
+        x-text="view === 'options' ? 'Versandoptionen' : (view === 'preview' ? preview.name : 'E-Mail verfassen')">E-Mail verfassen</h5>
+    <small class="text-muted ms-3 text-truncate" x-show="view !== 'preview'">{{ $this->contextLabel ?? 'ohne Zuordnung' }}</small>
+    {{-- Vorschau: PDF zusätzlich in eigenem Tab öffnen (Drucken, Vollbild) --}}
+    <a class="btn btn-sm btn-outline-secondary ms-3 text-nowrap" x-show="view === 'preview'" x-cloak
+        :href="preview.url" target="_blank" rel="noopener" title="In neuem Tab öffnen">
+        <i class="bi bi-box-arrow-up-right"></i><span class="d-none d-sm-inline ms-1">Neuer Tab</span>
+    </a>
     @if ($page)
         {{-- Im iframe-Modal schließt das ✕ des Modals (frame-hide) --}}
         <button type="button" class="btn-close frame-hide" aria-label="Schließen" onclick="closePopup()"></button>
@@ -43,6 +48,13 @@
 
         <div x-show="view === 'options'" x-cloak>
             @include('nfmailer::livewire.mail-composer.options')
+        </div>
+
+        {{-- Vorschau eines PDF-Anhangs (Klick auf den Chip); x-if entlädt das iframe beim Verlassen --}}
+        <div class="nfm-preview" x-show="view === 'preview'" x-cloak>
+            <template x-if="view === 'preview' && preview.url">
+                <iframe :src="preview.url" class="border rounded" title="Vorschau des Anhangs"></iframe>
+            </template>
         </div>
     @endif
 </div>

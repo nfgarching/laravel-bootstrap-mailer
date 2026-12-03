@@ -2,6 +2,8 @@
 
 namespace Nfgarching\Mailer\Security;
 
+use Illuminate\Support\Facades\Log;
+use Nfgarching\Mailer\Transport\DsnEsmtpTransport;
 use RuntimeException;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\SentMessage;
@@ -20,10 +22,15 @@ use Symfony\Component\Mime\RawMessage;
  *  - verschlüsselt per S/MIME, wenn die Mail den Header X-Nfmailer-Encrypt trägt
  *    (nur möglich, wenn für alle Empfänger ein Zertifikat vorliegt – sonst Abbruch,
  *    niemals stiller Rückfall auf unverschlüsselt)
+ *  - fordert eine Zustellbestätigung (DSN) an, wenn die Mail den Header X-Nfmailer-Dsn
+ *    trägt und der innere Transport ein DsnEsmtpTransport ist
  */
 class SecureTransport implements TransportInterface
 {
     public const ENCRYPT_HEADER = 'X-Nfmailer-Encrypt';
+
+    /** Steuer-Header: Zustellbestätigung anfordern, Wert = NOTIFY (z. B. SUCCESS,FAILURE) */
+    public const DSN_HEADER = 'X-Nfmailer-Dsn';
 
     /**
      * @param  array{certificate?: ?string, key?: ?string, passphrase?: ?string, extra_certs?: ?string}  $signing
@@ -49,8 +56,15 @@ class SecureTransport implements TransportInterface
         $encrypt = $headers->has(self::ENCRYPT_HEADER);
         $headers->remove(self::ENCRYPT_HEADER);
 
+        // Zustellbestätigung (DSN): nur der SMTP-Transport mit DSN-Unterstützung kann sie anfordern
+        $dsn = $headers->get(self::DSN_HEADER)?->getBodyAsString() ?: null;
+        $headers->remove(self::DSN_HEADER);
+        if ($this->inner instanceof DsnEsmtpTransport) {
+            $this->inner->requestDsn($dsn);
+        }
+
         if (! $encrypt && ! $this->signs()) {
-            return $this->inner->send($message, $envelope);
+            return $this->noteDsn($this->inner->send($message, $envelope), $dsn);
         }
 
         $envelope ??= Envelope::create($message);
@@ -70,7 +84,7 @@ class SecureTransport implements TransportInterface
             $secured = $this->encrypter($envelope)->encrypt($secured);
         }
 
-        $sent = $this->inner->send($secured, $envelope);
+        $sent = $this->noteDsn($this->inner->send($secured, $envelope), $dsn);
 
         // Laravel erwartet im SentMessage die ursprüngliche Email (Events, Serialisierung)
         if ($sent !== null) {
@@ -82,6 +96,19 @@ class SecureTransport implements TransportInterface
         }
 
         return null;
+    }
+
+    /** Angeforderte, aber vom Server nicht angebotene DSN im Log vermerken (Mail ging trotzdem hinaus) */
+    protected function noteDsn(?SentMessage $sent, ?string $dsn): ?SentMessage
+    {
+        if ($dsn && $sent && ! ($this->inner instanceof DsnEsmtpTransport && $this->inner->dsnApplied())) {
+            Log::info('nfmailer: Zustellbestätigung (DSN) angefordert, aber vom Versandweg nicht unterstützt – ohne DSN versendet.', [
+                'transport' => (string) $this->inner,
+                'message_id' => $sent->getMessageId(),
+            ]);
+        }
+
+        return $sent;
     }
 
     public function signs(): bool

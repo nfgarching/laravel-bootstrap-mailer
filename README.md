@@ -22,7 +22,7 @@ E-Mail-Versand mit komfortablem Empfänger-Modal (Livewire 4, Bootstrap 5.3).
 
 ```json
 "repositories": [
-    { "type": "path", "url": "packages/nfgarching/mailer" }
+    { "type": "path", "url": "packages/nfgarching/mailer" } 
 ],
 "require": {
     "nfgarching/mailer": "*"
@@ -217,8 +217,9 @@ Betreff, Text, Empfänger und Anhänge sind wie im Protokoll verschlüsselt.
   temporäre Uploads nach 24 Stunden). PIN, Download-Links und Portal-Freigaben
   entstehen erst beim Versand.
 - **Öffnen**: Seite `route('nfmailer.drafts')` (Popup-Layout; das Navbar-Symbol mit
-  Anzahl öffnet sie im iframe-Modal, SHIFT = Popup, CTRL = Tab – ein Entwurf aus dem
-  iframe öffnet sich im E-Mail-Modal des Hauptfensters) oder
+  Anzahl öffnet sie im iframe-Modal `xl`, SHIFT = Popup, CTRL = Tab – ein Entwurf
+  öffnet sich dort im selben Fenster als Compose-Seite `nfmailer.compose?draft=ID`;
+  eingebettet ins Hauptfenster im E-Mail-Modal) oder
   `Livewire.dispatch('nfmailer-open', { options: { draft: ID } })`. Inzwischen
   gelöschte Anhänge werden beim Öffnen entfernt und gemeldet.
 - **Zwei Fenster**: Jeder Entwurf hat eine Versionsnummer. Wurde er inzwischen

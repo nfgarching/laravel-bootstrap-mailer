@@ -35,6 +35,8 @@ class ComposedMail extends Mailable implements ShouldBeEncrypted
         public ?string $signature = null,
         public bool $encrypt = false,
         public ?string $pinNote = null,
+        public bool $mdn = false,
+        public bool $dsn = false,
     ) {}
 
     /**
@@ -69,10 +71,33 @@ class ComposedMail extends Mailable implements ShouldBeEncrypted
         return new Envelope(subject: $this->mailSubject, replyTo: $replyTo);
     }
 
-    /** Steuer-Header für den SecureTransport (wird dort vor dem Versand entfernt) */
+    /**
+     * Steuer-Header für den SecureTransport (werden dort vor dem Versand entfernt)
+     * und die Lesebestätigung (MDN, bleibt in der Mail).
+     */
     public function headers(): Headers
     {
-        return new Headers(text: $this->encrypt ? [SecureTransport::ENCRYPT_HEADER => '1'] : []);
+        $text = [];
+
+        if ($this->encrypt) {
+            $text[SecureTransport::ENCRYPT_HEADER] = '1';
+        }
+
+        if ($this->dsn) {
+            $text[SecureTransport::DSN_HEADER] = (string) config('nfmailer.receipts.dsn_notify', 'SUCCESS,FAILURE');
+        }
+
+        if ($this->mdn && $to = self::mdnAddress()) {
+            $text['Disposition-Notification-To'] = $to;
+        }
+
+        return new Headers(text: $text);
+    }
+
+    /** Empfänger der Lesebestätigung: nfmailer.receipts.mdn_to, sonst der Absender */
+    public static function mdnAddress(): ?string
+    {
+        return config('nfmailer.receipts.mdn_to') ?: config('mail.from.address') ?: null;
     }
 
     public function content(): Content

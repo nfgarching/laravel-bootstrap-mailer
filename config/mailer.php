@@ -157,6 +157,26 @@ return [
         'into' => env('NFMAILER_ARCHIVE_INTO', 'dokument'),
     ],
 
+    /*
+    | Bestätigungen wie in Thunderbird – Schalter in den Versandoptionen (Optionen
+    | 'mdn'/'dsn' von nfmailer-open überschreiben die Vorgabe).
+    |
+    | Lesebestätigung (MDN, RFC 8098): Header Disposition-Notification-To. Ob eine
+    | Bestätigung kommt, entscheidet das Mailprogramm des Empfängers.
+    |
+    | Zustellbestätigung (DSN, RFC 3461): Zusatz in der SMTP-Sitzung, nur mit einem
+    | SMTP-Server, der die Erweiterung „DSN“ anbietet (smtp.gmail.com tut das nicht –
+    | dann geht die Mail ohne DSN hinaus). Prüfen mit: php artisan nfmailer:check
+    */
+    'receipts' => [
+        'mdn_default' => (bool) env('NFMAILER_MDN_DEFAULT', false),
+        // Empfänger der Lesebestätigung; leer = Absender (mail.from.address)
+        'mdn_to' => env('NFMAILER_MDN_TO'),
+        'dsn_default' => (bool) env('NFMAILER_DSN_DEFAULT', false),
+        // Wann der Server berichtet: SUCCESS, FAILURE, DELAY (kommagetrennt)
+        'dsn_notify' => env('NFMAILER_DSN_NOTIFY', 'SUCCESS,FAILURE'),
+    ],
+
     'reply_to' => [
         'address' => env('NFMAILER_REPLY_TO'),
         'name' => env('NFMAILER_REPLY_TO_NAME'),

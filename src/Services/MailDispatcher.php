@@ -108,6 +108,8 @@ class MailDispatcher
             signature: $this->signature($draft),
             encrypt: $encrypt,
             pinNote: $pin ? 'Zum Abruf benötigen Sie eine PIN, die Sie getrennt von dieser E-Mail erhalten.' : null,
+            mdn: (bool) $draft->option('mdn'),
+            dsn: (bool) $draft->option('dsn'),
         ))
             ->to($this->addressList($draft->to))
             ->cc($this->addressList($draft->cc))
@@ -210,6 +212,8 @@ class MailDispatcher
                 signature: $this->signature($draft),
                 encrypt: $encrypt,
                 pinNote: $link['password'] ? 'Zum Abruf benötigen Sie ein Passwort, das Sie getrennt von dieser E-Mail erhalten.' : null,
+                mdn: (bool) $draft->option('mdn'),
+                dsn: (bool) $draft->option('dsn'),
             ))->to([$address])->forLog($log);
 
             try {

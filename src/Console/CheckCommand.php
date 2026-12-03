@@ -4,6 +4,7 @@ namespace Nfgarching\Mailer\Console;
 
 use Illuminate\Console\Command;
 use Nfgarching\Mailer\Security\CertificateStore;
+use Nfgarching\Mailer\Transport\DsnEsmtpTransport;
 use Symfony\Component\Mime\Crypto\SMimeSigner;
 use Symfony\Component\Mime\Email;
 use Throwable;
@@ -84,6 +85,17 @@ class CheckCommand extends Command
 
         if (empty($cfg['username'])) {
             $this->warn_('Kein SMTP-Benutzer gesetzt (Relay ohne Anmeldung?).');
+        }
+
+        // Zustellbestätigung: EHLO ohne Anmeldung und ohne Versand; Ergebnis landet im Cache (Hinweis im Composer)
+        $extensions = DsnEsmtpTransport::probe($cfg);
+
+        if ($extensions === null) {
+            $this->warn_("Keine Verbindung zu {$host}:{$port} – DSN-Unterstützung unbekannt.");
+        } elseif (in_array('DSN', $extensions, true)) {
+            $this->good('Server bietet Zustellbestätigungen (DSN) an.');
+        } else {
+            $this->line('  Server bietet keine Zustellbestätigungen (DSN) an – Mails mit dieser Option gehen ohne hinaus.');
         }
     }
 

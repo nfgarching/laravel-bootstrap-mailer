@@ -1,12 +1,11 @@
-{{-- Entwürfe: Öffnen im E-Mail-Modal (nfmailer-open mit 'draft'), Duplizieren, Löschen.
-     Im iframe-Modal (Navbar) öffnet der Composer des Hauptfensters – ein Modal im
-     iframe wäre zu eng – und das iframe-Modal schließt sich. --}}
+{{-- Entwürfe: Öffnen (Option 'draft'), Duplizieren, Löschen.
+     Im iframe-Modal (Navbar) bzw. Popup wechselt dasselbe Fenster auf die Compose-Seite
+     (nfmailer.compose?draft=…); Senden/Schließen dort schließt das iframe-Modal bzw. Popup.
+     Eingebettet ins Hauptfenster öffnet das E-Mail-Modal (nfmailer-open). --}}
 <div x-data="{
         openDraft(id) {
-            const top = window.self !== window.top ? window.top : null;
-            if (top && top.Livewire) {
-                top.Livewire.dispatch('nfmailer-open', { options: { draft: id } });
-                window.parent.closeFrameModal && window.parent.closeFrameModal();
+            if (window.self !== window.top || window.opener) {
+                window.location.href = @js(route('nfmailer.compose')) + '?draft=' + encodeURIComponent(id);
                 return;
             }
             Livewire.dispatch('nfmailer-open', { options: { draft: id } });

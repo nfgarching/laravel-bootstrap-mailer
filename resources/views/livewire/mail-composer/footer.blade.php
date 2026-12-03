@@ -11,7 +11,8 @@
 
         {{-- Status-Badges: Klick führt zu den Versandoptionen --}}
         <button type="button" class="btn btn-link p-0 text-decoration-none d-inline-flex gap-1"
-            x-on:click="view = view === 'options' ? 'compose' : 'options'" title="Versandoptionen">
+            x-on:click="view = view === 'options' ? 'compose' : 'options'; bootstrap.Offcanvas.getInstance('#nfmOptions')?.hide()"
+            title="Versandoptionen">
             @if ($sec['signs'])
                 <span class="badge text-bg-light border"><i class="bi bi-patch-check text-success"></i> signiert</span>
             @endif
@@ -24,6 +25,15 @@
                         ({{ count($sec['missing']) }})</span>
                 @endif
             @endif
+            @if ($mdn)
+                <span class="badge text-bg-light border" title="Lesebestätigung angefordert"><i
+                        class="bi bi-eye"></i> Lesebestätigung</span>
+            @endif
+            @if ($dsn)
+                <span class="badge {{ $this->dsnSupported === false ? 'text-bg-warning' : 'text-bg-light border' }}"
+                    title="{{ $this->dsnSupported === false ? 'Der Mailserver bietet keine Zustellbestätigung an' : 'Zustellbestätigung angefordert' }}"><i
+                        class="bi bi-truck"></i> Zustellbestätigung</span>
+            @endif
             @if ($asLinks && $hasAttachments)
                 <span class="badge text-bg-light border"><i class="bi bi-link-45deg"></i>
                     {{ $this->portalAvailable ? 'Portal-Link' : 'Download-Link' }}{{ $usePin ? ($this->portalAvailable ? ' + Passwort' : ' + PIN') : '' }}</span>
@@ -31,11 +41,20 @@
         </button>
     </div>
 
-    <button type="button" class="btn btn-outline-secondary" x-show="view === 'compose'" x-on:click="view = 'options'"
-        title="Versandoptionen: Download-Links, PIN, Verschlüsselung">
-        <i class="bi bi-gear"></i><span class="d-none d-sm-inline ms-1">Optionen</span>
-    </button>
-    <button type="button" class="btn btn-outline-secondary" x-show="view === 'options'" x-cloak
+    {{-- Optionen: als Ansicht im Composer oder als Offcanvas neben der Nachricht --}}
+    <div class="btn-group" x-show="view === 'compose'">
+        <button type="button" class="btn btn-outline-secondary"
+            x-on:click="view = 'options'; bootstrap.Offcanvas.getInstance('#nfmOptions')?.hide()"
+            title="Versandoptionen: Download-Links, PIN, Verschlüsselung">
+            <i class="bi bi-gear"></i><span class="d-none d-sm-inline ms-1">Optionen</span>
+        </button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="offcanvas"
+            data-bs-target="#nfmOptions" aria-controls="nfmOptions"
+            title="Versandoptionen neben der Nachricht anzeigen">
+            <i class="bi bi-layout-sidebar-reverse"></i>
+        </button>
+    </div>
+    <button type="button" class="btn btn-outline-secondary" x-show="view !== 'compose'" x-cloak
         x-on:click="view = 'compose'">
         <i class="bi bi-arrow-left me-1"></i>Zur Nachricht
     </button>

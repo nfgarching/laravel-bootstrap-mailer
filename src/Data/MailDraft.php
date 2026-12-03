@@ -13,7 +13,8 @@ use Nfgarching\Mailer\Models\SentMail;
  * Datensatz ohne das Modal.
  *
  * Schalter (options) – gleiche Schlüssel wie die Optionen von 'nfmailer-open':
- *   links, pin, pin_by_mail, encrypt, archive, signature, attachments_label, show_copies
+ *   links, pin, pin_by_mail, encrypt, archive, signature, attachments_label, show_copies,
+ *   mdn (Lesebestätigung), dsn (Zustellbestätigung)
  */
 final class MailDraft
 {
@@ -26,6 +27,8 @@ final class MailDraft
         'signature' => true,
         'attachments_label' => '',
         'show_copies' => false,
+        'mdn' => false,
+        'dsn' => false,
     ];
 
     /**

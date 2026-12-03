@@ -1,5 +1,5 @@
-{{-- Offcanvas „Anhänge“: übergebene Anhänge (Häkchen = wird mitgesendet) und Dateien der Anhang-Quellen
-     (z. B. Dokumente der Akte). Die Quellen werden erst beim Öffnen abgefragt (openSources). --}}
+{{-- Offcanvas „Anhänge“: Datei-Upload, übergebene Anhänge (Häkchen = wird mitgesendet) und Dateien der
+     Anhang-Quellen (z. B. Dokumente der Akte). Die Quellen werden erst beim Öffnen abgefragt (openSources). --}}
 @php
     $presets = array_filter($attachments, fn ($a) => $a['origin'] === 'preset');
     $presetsActive = count(array_filter($presets, fn ($a) => $a['active'] ?? true));
@@ -17,6 +17,23 @@
     </div>
 
     <div class="offcanvas-body p-0 d-flex flex-column">
+        {{-- Eigene Dateien hochladen (landen als Chips unter der Nachricht) --}}
+        <div class="border-bottom p-2">
+            <label class="btn btn-sm btn-outline-secondary w-100 mb-0">
+                <i class="bi bi-upload me-1"></i>Datei hochladen …
+                <input type="file" class="d-none" multiple wire:model="newUploads">
+            </label>
+            <div wire:loading wire:target="newUploads" class="small text-body-secondary mt-1">
+                <span class="spinner-border spinner-border-sm"></span> Lädt hoch …
+            </div>
+            @if (count($uploads))
+                <div class="small text-body-secondary mt-1">{{ count($uploads) }} Datei(en) hochgeladen</div>
+            @endif
+            @error('newUploads.*')
+                <div class="text-danger small mt-1">{{ $message }}</div>
+            @enderror
+        </div>
+
         {{-- Übergebene Anhänge --}}
         @if (count($presets))
             <div class="border-bottom">

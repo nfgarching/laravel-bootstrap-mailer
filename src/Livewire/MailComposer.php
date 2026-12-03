@@ -2,14 +2,17 @@
 
 namespace Nfgarching\Mailer\Livewire;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use Nfgarching\Core\Traits\TranscribesDictation;
@@ -29,6 +32,7 @@ use Nfgarching\Mailer\Support\AddressParser;
 use Nfgarching\Mailer\Support\AttachmentGuard;
 use Nfgarching\Mailer\Support\MailMarkdown;
 use Nfgarching\Mailer\Support\SecurityStatus;
+use Nfgarching\Mailer\Transport\DsnEsmtpTransport;
 use Nfgarching\Textbot\Enhancers\EnhancerFactory;
 use Nfgarching\Textbot\Exceptions\TextEnhancementException;
 use Nfgarching\Textbot\Models\TextUsage;
@@ -129,6 +133,24 @@ class MailComposer extends Component
     /** Signatur (nfmailer.signature) anhängen; Vorgabe nfmailer.signature_default */
     public bool $useSignature = true;
 
+    /**
+     * Bietet der SMTP-Server Zustellbestätigungen (DSN) an? Aus dem letzten Versand bzw.
+     * nfmailer:check; null = unbekannt oder kein SMTP (dann nur ein allgemeiner Hinweis).
+     */
+    #[Computed]
+    public function dsnSupported(): ?bool
+    {
+        $config = (array) config('mail.mailers.'.(config('nfmailer.mailer') ?: config('mail.default')), []);
+
+        return ($config['transport'] ?? null) === 'smtp' ? DsnEsmtpTransport::knownSupport($config) : null;
+    }
+
+    /** Lesebestätigung anfordern (MDN, Header Disposition-Notification-To) */
+    public bool $mdn = false;
+
+    /** Zustellbestätigung anfordern (DSN, nur wenn der SMTP-Server sie anbietet) */
+    public bool $dsn = false;
+
     /** Ergebnis der letzten Zertifikatssuche in den CA-Verzeichnissen, je Adresse eine Zeile */
     public array $lookupResults = [];
 
@@ -189,7 +211,7 @@ class MailComposer extends Component
             return;
         }
 
-        $options = collect(request()->only(['context', 'to', 'cc', 'bcc', 'subject', 'body', 'links', 'pin', 'encrypt', 'archive', 'signature', 'attachments', 'attachments_label', 'draft', 'duplicate']))
+        $options = collect(request()->only(['context', 'to', 'cc', 'bcc', 'subject', 'body', 'links', 'pin', 'encrypt', 'archive', 'signature', 'mdn', 'dsn', 'attachments', 'attachments_label', 'draft', 'duplicate']))
             ->map(fn ($v) => is_string($v) && json_validate($v) && is_array($decoded = json_decode($v, true)) ? $decoded : $v)
             ->all();
 
@@ -223,6 +245,8 @@ class MailComposer extends Component
         $this->encrypt = (bool) ($options['encrypt'] ?? true);
         $this->archive = (bool) ($options['archive'] ?? config('nfmailer.archive.default', true));
         $this->useSignature = (bool) ($options['signature'] ?? config('nfmailer.signature_default', true));
+        $this->mdn = (bool) ($options['mdn'] ?? config('nfmailer.receipts.mdn_default', false));
+        $this->dsn = (bool) ($options['dsn'] ?? config('nfmailer.receipts.dsn_default', false));
 
         foreach (array_keys(self::FIELDS) as $field) {
             foreach ((array) ($options[$field] ?? []) as $value) {
@@ -796,6 +820,42 @@ class MailComposer extends Component
             ->all();
     }
 
+    /** PDF-Anhänge lassen sich im Composer ansehen (Ansicht „preview“) */
+    public static function previewable(string $name): bool
+    {
+        return strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'pdf';
+    }
+
+    /** URL für die Vorschau eines Anhangs (Chip) – null, wenn keine Vorschau möglich ist */
+    public function previewAttachment(int $i): ?string
+    {
+        $a = $this->attachments[$i] ?? null;
+
+        return $a ? $this->previewUrl($a['disk'], $a['path'], $a['name']) : null;
+    }
+
+    /** URL für die Vorschau einer noch nicht gespeicherten Upload-Datei (livewire-tmp) */
+    public function previewUpload(int $i): ?string
+    {
+        $u = $this->uploads[$i] ?? null;
+
+        return $u instanceof TemporaryUploadedFile
+            ? $this->previewUrl(FileUploadConfiguration::disk(), FileUploadConfiguration::path($u->getFilename(), false), $u->getClientOriginalName())
+            : null;
+    }
+
+    /** Signierte, kurzlebige URL mit verschlüsseltem Ziel (AttachmentPreviewController) */
+    protected function previewUrl(string $disk, string $path, string $name): ?string
+    {
+        if (! self::previewable($name)) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('nfmailer.preview', now()->addMinutes(30), [
+            'f' => Crypt::encrypt(['disk' => $disk, 'path' => $path, 'name' => $name, 'user' => auth()->id()]),
+        ]);
+    }
+
     public function removeUpload(int $i): void
     {
         unset($this->uploads[$i]);
@@ -1035,6 +1095,8 @@ class MailComposer extends Component
         $this->encrypt = (bool) $draft->option('encrypt');
         $this->archive = (bool) $draft->option('archive');
         $this->useSignature = (bool) $draft->option('signature');
+        $this->mdn = (bool) $draft->option('mdn');
+        $this->dsn = (bool) $draft->option('dsn');
         $this->attachmentsLabel = (string) $draft->option('attachments_label');
         $this->showCopies = (bool) $draft->option('show_copies') || $this->cc || $this->bcc;
 
@@ -1074,6 +1136,8 @@ class MailComposer extends Component
                 'signature' => $this->useSignature,
                 'attachments_label' => $this->attachmentsLabel,
                 'show_copies' => $this->showCopies,
+                'mdn' => $this->mdn,
+                'dsn' => $this->dsn,
             ],
         );
     }

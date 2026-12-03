@@ -26,6 +26,7 @@ use Nfgarching\Mailer\Security\SecureTransport;
 use Nfgarching\Mailer\Services\DraftStore;
 use Nfgarching\Mailer\Services\MailDispatcher;
 use Nfgarching\Mailer\Sources\RecipientResolver;
+use Nfgarching\Mailer\Transport\DsnEsmtpTransport;
 
 class MailerServiceProvider extends ServiceProvider
 {
@@ -75,9 +76,12 @@ class MailerServiceProvider extends ServiceProvider
                 throw new InvalidArgumentException("Mailer [{$inner}] ist in config/mail.php nicht definiert.");
             }
 
-            // Eigene Transport-Instanz, damit die TLS-Pflicht nur für diesen Weg gilt
+            // Eigene Transport-Instanz, damit die TLS-Pflicht nur für diesen Weg gilt.
+            // SMTP über DsnEsmtpTransport: kann je Mail eine Zustellbestätigung (DSN) anfordern.
             return new SecureTransport(
-                Mail::createSymfonyTransport($innerConfig),
+                ($innerConfig['transport'] ?? null) === 'smtp'
+                    ? DsnEsmtpTransport::fromConfig($innerConfig)
+                    : Mail::createSymfonyTransport($innerConfig),
                 (array) config('nfmailer.smime', []),
                 $this->app->make(CertificateStore::class),
                 (bool) config('nfmailer.require_tls', true),

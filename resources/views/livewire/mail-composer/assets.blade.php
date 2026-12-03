@@ -169,6 +169,32 @@
         padding: .25rem;
     }
 
+    /* PDF-Anhang: Name öffnet die Vorschau (Ansicht „preview“) */
+    .nfm .nfm-chip-preview {
+        background: none;
+        border: 0;
+        padding: 0;
+        color: inherit;
+        cursor: pointer;
+    }
+
+    .nfm .nfm-chip-preview:hover {
+        text-decoration: underline;
+    }
+
+    /* ---------------------------------------------- Vorschau eines PDF-Anhangs */
+    .nfm .nfm-preview {
+        flex: 1 0 auto;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .nfm .nfm-preview iframe {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 70vh;
+    }
+
     /* ---------------------------------------------- Listen in den Offcanvas */
     .nfm .nfm-presets {
         max-height: 14rem;

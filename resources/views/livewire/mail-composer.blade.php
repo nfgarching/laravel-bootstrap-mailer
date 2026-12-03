@@ -9,7 +9,8 @@
       attachments  Anhang-Chips, Upload, Knopf zum Offcanvas „Anhänge“
       options      Versandoptionen (Download-Links, PIN, S/MIME) – Ansicht im selben Modal,
                    weil Bootstrap keine Modals im Modal unterstützt
-      result       Bestätigung nach Versand mit PIN
+      options-offcanvas  Offcanvas: dieselben Versandoptionen neben der Nachricht
+      result      Bestätigung nach Versand mit PIN
       footer       Empfängerzahl, Status-Badges, Knöpfe
       addressbook  Offcanvas: Suche, Vorschläge, Favoriten, Mehrfachauswahl
       sources      Offcanvas: übergebene Anhänge und Dokumente der Akte
@@ -17,7 +18,8 @@
 
     Die Offcanvas liegen im DOM innerhalb von #nfmailerModal: ohne Backdrop und mit
     scroll=true aktivieren sie keine eigene Fokusfalle, die des Modals bleibt intakt und
-    lässt den Fokus in die Offcanvas. Alpine-Zustand: view (compose|options), side (Offcanvas offen).
+    lässt den Fokus in die Offcanvas. Alpine-Zustand: view (compose|options|preview), side (Offcanvas offen),
+    preview ({url, name} des angezeigten PDF-Anhangs).
 --}}
 <div>
     @if ($page)
@@ -26,7 +28,7 @@
         {{-- data-frame-fill: Höhe über 100dvh – im iframe-Modal (layout::parts.modal-frame) volle Höhe --}}
         {{-- 'nfmailer-sent' geht an das aufrufende Fenster (iframe-Modal: window.parent, Popup:
              window.opener), damit es neu laden kann (z. B. die Rechnungsansicht von invoicing) --}}
-        <div class="nfm nfm-page py-3 px-2" id="nfmailerPage" data-frame-fill x-data="{ view: 'compose', side: false }"
+        <div class="nfm nfm-page py-3 px-2" id="nfmailerPage" data-frame-fill x-data="{ view: 'compose', side: false, preview: { url: null, name: '' } }"
             :class="{ 'nfm-side-open': side }" x-init="$el.querySelector('.nfm-free')?.focus()"
             x-on:nfmailer-hide.window="setTimeout(() => closePopup(), 500)"
             x-on:nfmailer-sent.window="
@@ -43,10 +45,11 @@
 
             @include('nfmailer::livewire.mail-composer.addressbook')
             @include('nfmailer::livewire.mail-composer.sources')
+            @include('nfmailer::livewire.mail-composer.options-offcanvas')
         </div>
     @else
         <div class="modal fade nfm" id="nfmailerModal" tabindex="-1" aria-labelledby="nfmailerTitle"
-            aria-hidden="true" wire:ignore.self x-data="{ view: 'compose', side: false }"
+            aria-hidden="true" wire:ignore.self x-data="{ view: 'compose', side: false, preview: { url: null, name: '' } }"
             :class="{ 'nfm-side-open': side }"
             x-on:nfmailer-show.window="view = 'compose'; bootstrap.Modal.getOrCreateInstance($el).show()"
             x-on:nfmailer-hide.window="bootstrap.Modal.getOrCreateInstance($el).hide()"
@@ -63,6 +66,7 @@
 
             @include('nfmailer::livewire.mail-composer.addressbook')
             @include('nfmailer::livewire.mail-composer.sources')
+            @include('nfmailer::livewire.mail-composer.options-offcanvas')
         </div>
     @endif
 

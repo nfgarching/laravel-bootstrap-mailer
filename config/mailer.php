@@ -202,12 +202,14 @@ return [
     // Eingang, failed) und der Papierkorb ersetzter Originale bleiben bewusst gesperrt.
     'attachments' => [
         'allowed_disks' => array_values(array_unique(['local', 'data', 'invoicing', $invoicingDisk])),
-        // 'data': Dokumentablage der Kanzlei (Anhänge der Dokumente, z. B. 2026/akv/files/…)
+        // 'data': Dokumentablage der Kanzlei (Anhänge der Dokumente, z. B. 2026/akv/files/…),
+        // bewusst ohne Eintrag = ganze Disk. Auch bei INVOICING_DISK=data keinen anlegen:
+        // Eine Liste nur mit den Rechnungsmustern würde alle Anhänge der Dokumente sperren.
         // Rechnungsmuster siehe oben – Versand aus der Rechnungsansicht
         'allowed_prefixes' => array_merge_recursive([
             'local' => ['akten/', 'rechnungen/', '*akv/files/*', '*akv/mails/*', '*akv/archive/*'],
             'invoicing' => $invoicingPatterns,
-        ], $invoicingDisk === 'invoicing' ? [] : [$invoicingDisk => $invoicingPatterns]),
+        ], in_array($invoicingDisk, ['invoicing', 'data'], true) ? [] : [$invoicingDisk => $invoicingPatterns]),
     ],
 
     // Anhänge im Modal aus einer Quelle wählen (Button „Aus der Akte“, nur mit 'context').

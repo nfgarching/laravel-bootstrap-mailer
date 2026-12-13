@@ -14,7 +14,9 @@ use Nfgarching\Mailer\Models\SentMail;
  *
  * Schalter (options) – gleiche Schlüssel wie die Optionen von 'nfmailer-open':
  *   links, pin, pin_by_mail, encrypt, archive, signature, attachments_label, show_copies,
- *   mdn (Lesebestätigung), dsn (Zustellbestätigung)
+ *   mdn (Lesebestätigung), dsn (Zustellbestätigung),
+ *   archive_new (beim Ablegen einen neuen Datensatz anlegen, obwohl der Kontext den
+ *   Schlüssel nfmailer.archive.into enthält)
  */
 final class MailDraft
 {
@@ -24,6 +26,7 @@ final class MailDraft
         'pin_by_mail' => false,
         'encrypt' => true,
         'archive' => false,
+        'archive_new' => false,
         'signature' => true,
         'attachments_label' => '',
         'show_copies' => false,

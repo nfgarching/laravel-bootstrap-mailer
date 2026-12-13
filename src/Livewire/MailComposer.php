@@ -2,6 +2,7 @@
 
 namespace Nfgarching\Mailer\Livewire;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -130,6 +131,9 @@ class MailComposer extends Component
     /** Gesendete Mail ablegen (nfmailer.archive; die Anwendung wertet MailSent aus) */
     public bool $archive = false;
 
+    /** Beim Ablegen neuen Datensatz anlegen statt dem aus dem Kontext (nfmailer.archive.into) zuordnen */
+    public bool $archiveNew = false;
+
     /** Signatur (nfmailer.signature) anhängen; Vorgabe nfmailer.signature_default */
     public bool $useSignature = true;
 
@@ -186,7 +190,8 @@ class MailComposer extends Component
     #[Locked]
     public string $savedHash = '';
 
-    /** Uhrzeit der letzten Speicherung für die Anzeige im Footer */
+    /** Zeitpunkt der letzten Speicherung (ISO 8601) für die Anzeige im Footer */
+    #[Locked]
     public ?string $savedAt = null;
 
     /** Konflikt beim Speichern: 'changed' (anderes Fenster) oder 'gone' (versendet/gelöscht) */
@@ -211,7 +216,7 @@ class MailComposer extends Component
             return;
         }
 
-        $options = collect(request()->only(['context', 'to', 'cc', 'bcc', 'subject', 'body', 'links', 'pin', 'encrypt', 'archive', 'signature', 'mdn', 'dsn', 'attachments', 'attachments_label', 'draft', 'duplicate']))
+        $options = collect(request()->only(['context', 'to', 'cc', 'bcc', 'subject', 'body', 'links', 'pin', 'encrypt', 'archive', 'archive_new', 'signature', 'mdn', 'dsn', 'attachments', 'attachments_label', 'draft', 'duplicate']))
             ->map(fn ($v) => is_string($v) && json_validate($v) && is_array($decoded = json_decode($v, true)) ? $decoded : $v)
             ->all();
 
@@ -244,6 +249,7 @@ class MailComposer extends Component
         $this->usePin = (bool) ($options['pin'] ?? config('nfmailer.links.pin_default', true));
         $this->encrypt = (bool) ($options['encrypt'] ?? true);
         $this->archive = (bool) ($options['archive'] ?? config('nfmailer.archive.default', true));
+        $this->archiveNew = (bool) ($options['archive_new'] ?? false);
         $this->useSignature = (bool) ($options['signature'] ?? config('nfmailer.signature_default', true));
         $this->mdn = (bool) ($options['mdn'] ?? config('nfmailer.receipts.mdn_default', false));
         $this->dsn = (bool) ($options['dsn'] ?? config('nfmailer.receipts.dsn_default', false));
@@ -432,12 +438,60 @@ class MailComposer extends Component
             ->map(fn ($value, $key) => Str::headline((string) $key).' #'.$value)
             ->values();
 
-        $into = (string) config('nfmailer.archive.into', '');
-        if ($into !== '' && config('nfmailer.archive.enabled', false) && $this->archive && ! isset($this->context[$into])) {
+        if ($this->archiveMode === 'new' && ($into = (string) config('nfmailer.archive.into', '')) !== '') {
             $parts->push('neu: '.Str::headline($into));
         }
 
         return $parts->isEmpty() ? null : $parts->implode(' · ');
+    }
+
+    /**
+     * Datensatz aus dem Kontext, dem die abgelegte Mail zugeordnet werden kann
+     * (Schlüssel nfmailer.archive.into, z. B. Dokument #34) – null, wenn keiner da ist.
+     *
+     * @return array{key: string, label: string, id: string}|null
+     */
+    #[Computed]
+    public function archiveTarget(): ?array
+    {
+        $into = (string) config('nfmailer.archive.into', '');
+        $id = $into !== '' ? ($this->context[$into] ?? null) : null;
+
+        if (! is_scalar($id) || $id === '') {
+            return null;
+        }
+
+        return ['key' => $into, 'label' => Str::headline($into), 'id' => (string) $id];
+    }
+
+    /**
+     * Ablage nach dem Versand: 'none' (nicht ablegen), 'new' (neuer Datensatz) oder
+     * 'existing' (dem Datensatz aus dem Kontext hinzufügen). Ohne Ablage-Funktion null.
+     */
+    #[Computed]
+    public function archiveMode(): ?string
+    {
+        if (! config('nfmailer.archive.enabled', false)) {
+            return null;
+        }
+
+        return match (true) {
+            ! $this->archive => 'none',
+            $this->archiveNew || ! $this->archiveTarget => 'new',
+            default => 'existing',
+        };
+    }
+
+    /** Ablage wählen (Footer, Versandoptionen): none | new | existing */
+    public function setArchiveMode(string $mode): void
+    {
+        if (! in_array($mode, ['none', 'new', 'existing'], true)) {
+            return;
+        }
+
+        $this->archive = $mode !== 'none';
+        $this->archiveNew = $mode === 'new';
+        unset($this->archiveMode, $this->contextLabel);
     }
 
     // ---------------------------------------------------------------- Favoriten
@@ -608,7 +662,6 @@ class MailComposer extends Component
 
     // ---------------------------------------------------------------- KI & Diktat (textbot)
 
-    /** KI-Bearbeitung und Diktat nur, wenn das textbot-Package installiert ist */
     /** Vorschau der Nachricht, wie sie im HTML-Teil der Mail erscheint */
     #[Computed]
     public function previewHtml(): string
@@ -616,6 +669,7 @@ class MailComposer extends Component
         return MailMarkdown::html($this->body);
     }
 
+    /** KI-Bearbeitung und Diktat nur, wenn das textbot-Package installiert ist */
     #[Computed]
     public function textbotAvailable(): bool
     {
@@ -810,6 +864,41 @@ class MailComposer extends Component
         $this->attachments = array_values($this->attachments);
     }
 
+    /** Anhänge, die als Chip erscheinen (aktive; Schlüssel bleiben für removeAttachment/previewAttachment erhalten) */
+    #[Computed]
+    public function shownAttachments(): array
+    {
+        return array_filter($this->attachments, fn ($a) => $a['active'] ?? true);
+    }
+
+    /** Übergebene Anhänge (origin 'preset'), auch abgewählte; Schlüssel wie in $attachments */
+    #[Computed]
+    public function presetAttachments(): array
+    {
+        return array_filter($this->attachments, fn ($a) => $a['origin'] === 'preset');
+    }
+
+    /** Zahl der abgehakten übergebenen Anhänge */
+    #[Computed]
+    public function presetsActive(): int
+    {
+        return count(array_filter($this->presetAttachments, fn ($a) => $a['active'] ?? true));
+    }
+
+    /** Geht überhaupt ein Anhang mit (aktive Anhänge oder Uploads)? */
+    #[Computed]
+    public function hasAttachments(): bool
+    {
+        return count($this->shownAttachments) > 0 || count($this->uploads) > 0;
+    }
+
+    /** Empfänger insgesamt (An + CC + BCC) */
+    #[Computed]
+    public function recipientCount(): int
+    {
+        return count($this->to) + count($this->cc) + count($this->bcc);
+    }
+
     /** Anhänge, die mitgesendet werden (ohne das Auswahl-Flag) */
     protected function activeAttachments(): array
     {
@@ -1000,6 +1089,39 @@ class MailComposer extends Component
         $this->resetExcept('page', 'mode', 'provider', 'aimodel');
     }
 
+    /**
+     * Stand des gespeicherten Entwurfs für den Footer: Version und Zeitpunkt der eigenen
+     * Fassung, ob er inzwischen in einem anderen Fenster geändert ('changed') oder
+     * versandt/gelöscht ('gone') wurde. Die Prüfung läuft bei jedem Rendern, also auch
+     * beim Autosave-Poll; ohne Entwurf null.
+     *
+     * @return array{version: int, savedAt: ?Carbon, elsewhere: ?string, otherVersion: ?int, otherAt: ?Carbon}|null
+     */
+    #[Computed]
+    public function draftState(): ?array
+    {
+        if (! $this->draftId) {
+            return null;
+        }
+
+        $log = SentMail::find($this->draftId);
+        $tz = config('app.timezone');
+
+        $elsewhere = match (true) {
+            ! $log || ! $log->isDraft() => 'gone',
+            $log->version !== $this->draftVersion => 'changed',
+            default => null,
+        };
+
+        return [
+            'version' => $this->draftVersion,
+            'savedAt' => $this->savedAt ? Carbon::parse($this->savedAt)->timezone($tz) : null,
+            'elsewhere' => $elsewhere,
+            'otherVersion' => $elsewhere === 'changed' ? $log->version : null,
+            'otherAt' => $elsewhere === 'changed' ? $log->updated_at?->timezone($tz) : null,
+        ];
+    }
+
     /** Ungespeicherte Änderungen (für Anzeige und Rückfrage beim Schließen) */
     #[Computed]
     public function dirty(): bool
@@ -1035,7 +1157,7 @@ class MailComposer extends Component
         $this->draftVersion = $log->version;
         $this->draftConflict = null;
         $this->savedHash = $this->currentHash();
-        $this->savedAt = now()->timezone(config('app.timezone'))->format('H:i');
+        $this->savedAt = ($log->updated_at ?? now())->toIso8601String();
 
         if (! $auto) {
             $this->notice = null;
@@ -1077,7 +1199,7 @@ class MailComposer extends Component
         $this->draftId = $log->id;
         $this->draftVersion = $log->version;
         $this->savedHash = $this->currentHash();
-        $this->savedAt = $log->updated_at?->timezone(config('app.timezone'))->format('d.m. H:i');
+        $this->savedAt = $log->updated_at?->toIso8601String();
     }
 
     protected function applyDraft(MailDraft $draft): void
@@ -1094,6 +1216,7 @@ class MailComposer extends Component
         $this->pinByMail = (bool) $draft->option('pin_by_mail');
         $this->encrypt = (bool) $draft->option('encrypt');
         $this->archive = (bool) $draft->option('archive');
+        $this->archiveNew = (bool) $draft->option('archive_new');
         $this->useSignature = (bool) $draft->option('signature');
         $this->mdn = (bool) $draft->option('mdn');
         $this->dsn = (bool) $draft->option('dsn');
@@ -1133,6 +1256,7 @@ class MailComposer extends Component
                 'pin_by_mail' => $this->pinByMail,
                 'encrypt' => $this->encrypt,
                 'archive' => $this->archive,
+                'archive_new' => $this->archiveNew,
                 'signature' => $this->useSignature,
                 'attachments_label' => $this->attachmentsLabel,
                 'show_copies' => $this->showCopies,

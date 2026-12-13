@@ -1,8 +1,8 @@
 {{-- Offcanvas „Anhänge“: Datei-Upload, übergebene Anhänge (Häkchen = wird mitgesendet) und Dateien der
      Anhang-Quellen (z. B. Dokumente der Akte). Die Quellen werden erst beim Öffnen abgefragt (openSources). --}}
 @php
-    $presets = array_filter($attachments, fn ($a) => $a['origin'] === 'preset');
-    $presetsActive = count(array_filter($presets, fn ($a) => $a['active'] ?? true));
+    $presets = $this->presetAttachments;
+    $presetsActive = $this->presetsActive;
     $hasSources = $context && config('nfmailer.attachment_sources');
 @endphp
 

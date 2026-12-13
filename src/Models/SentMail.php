@@ -65,6 +65,15 @@ class SentMail extends Model
         return $this->status === self::DRAFT;
     }
 
+    /**
+     * Beim Ablegen einen neuen Datensatz anlegen, auch wenn der Kontext einen zum
+     * Zuordnen enthält (Option 'archive_new', Schlüssel nfmailer.archive.into).
+     */
+    public function archiveNew(): bool
+    {
+        return (bool) (((array) $this->options)['archive_new'] ?? false);
+    }
+
     /** SentMail::drafts()->forContext(['akte' => 123])->latest('updated_at')->get() */
     public function scopeDrafts(Builder $q): Builder
     {

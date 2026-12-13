@@ -1,3 +1,40 @@
+{{-- Alpine-Zustand der Hülle (Modal und Seite). Als globale Funktion statt Alpine.data(), damit die
+     Reihenfolge zum Start von Alpine keine Rolle spielt; x-data="nfmComposer()". --}}
+<script>
+    window.nfmComposer ??= () => ({
+        view: 'compose', // compose | preview
+        side: false, // ein Offcanvas ist offen → Dialog rückt aus (:class nfm-side-open an der Hülle)
+        preview: { url: null, name: '' },
+
+        init() {
+            this.$el.addEventListener('show.bs.offcanvas', () => this.side = true);
+            this.$el.addEventListener('hidden.bs.offcanvas', () =>
+                this.side = !!this.$el.querySelector('.offcanvas.show'));
+        },
+
+        /** PDF-Anhang im Dialog anzeigen; url kommt von previewAttachment/previewUpload */
+        showPreview(url, name) {
+            if (url) {
+                this.preview = { url, name };
+                this.view = 'preview';
+            }
+        },
+
+        /** Seite: 'nfmailer-sent' an das aufrufende Fenster (iframe-Modal: parent, Popup: opener) */
+        notifyCaller(id) {
+            try {
+                const target = window.self !== window.top ? window.parent : window.opener;
+                target?.Livewire?.dispatch('nfmailer-sent', { id: id ?? null });
+            } catch (e) {}
+        },
+
+        closeSide() {
+            this.$el.querySelectorAll('.offcanvas.show')
+                .forEach(o => bootstrap.Offcanvas.getInstance(o)?.hide());
+        },
+    });
+</script>
+
 <style>
     /* ---------------------------------------------- Rahmen */
     .nfm {
@@ -87,6 +124,44 @@
 
     .nfm .nfm-switch .form-check-input {
         margin-top: 0;
+    }
+
+    .nfm .nfm-switch .form-check-label {
+        margin-left: .35rem;
+    }
+
+    .nfm .nfm-signature {
+        white-space: pre-line;
+        border-left: var(--bs-border-width) solid var(--bs-border-color);
+        padding-left: .5rem;
+        margin-top: .25rem;
+    }
+
+    /* ---------------------------------------------- Versandoptionen, Footer */
+    .nfm .nfm-hint {
+        font-size: .875em;
+        color: var(--bs-secondary-color);
+        margin-left: 2.5em;
+    }
+
+    .nfm .nfm-dot {
+        font-size: .5rem;
+    }
+
+    /* Entwurf-Knopf ohne Änderungen inaktiv (wie disabled); nfm-changed (wire:dirty) aktiviert ihn,
+       sobald im Browser etwas eingegeben ist, das der Server noch nicht kennt */
+    .nfm .nfm-save-idle {
+        pointer-events: none;
+        opacity: var(--bs-btn-disabled-opacity, .65);
+    }
+
+    .nfm .nfm-changed .nfm-save-idle {
+        pointer-events: auto;
+        opacity: 1;
+    }
+
+    .nfm .nfm-draft-menu {
+        min-width: 18rem;
     }
 
     .nfm .nfm-body-text {
